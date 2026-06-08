@@ -7,12 +7,12 @@ import 'package:go_router/go_router.dart';
 import '../api/providers.dart';
 import '../scaffold/page_shells.dart';
 
-/// Per-council home: scaffold "top" page on the left, action tiles
-/// (edit-council, continue-tasks) on the right.
+/// Per-council home: scaffold "top" page on the left, the continue-tasks
+/// action tile on the right.
 ///
-/// Action tiles stay bespoke because they're not data panels (they
-/// edit manifests and start subprocesses). Everything else comes from
-/// the kind's registered panels via `PanelStackView`.
+/// The action tile stays bespoke because it's not a data panel (it starts
+/// subprocesses). Everything else comes from the kind's registered panels
+/// via `PanelStackView`.
 class CouncilHomePage extends ConsumerStatefulWidget {
   const CouncilHomePage({super.key, required this.councilName});
 
@@ -123,14 +123,6 @@ class _ActionTiles extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _ActionCard(
-            icon: Icons.edit_note,
-            title: 'Edit council',
-            subtitle:
-                'Manifest, prompts, resources, agent topology, preview.',
-            onTap: () => context.push('/councils/$councilName/edit'),
-          ),
-          const SizedBox(height: 12),
           _ContinueTasksCard(councilName: councilName, session: session),
         ],
       ),

@@ -46,6 +46,7 @@ class CorpusTablePanel extends StatelessWidget {
                       for (final r in rows)
                         ResultRow(
                           id: r['fingerprint']?.toString() ?? '',
+                          val: _num(r['val_pearson_r_mean']),
                           cl2: _num(r['test_pearson_r_mean']),
                           bdb: _num(r['bdb2020_pearson_r_mean']),
                           egfr: _num(r['egfr_pearson_r_mean']),

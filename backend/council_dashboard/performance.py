@@ -3,9 +3,10 @@
 Two corpora are supported, keyed by the council manifest's ``corpus`` field:
 
 - ``mlps`` (default) — flat ``models/mlps/<fingerprint>/aggregate.json``.
-- ``gnns`` — nested ``models/gnns/<config>_<variant>/<fingerprint>/aggregate.json``
-  with a different aggregate schema (``metrics[k] = {mean, std, n}``
-  instead of ``{key}_mean / {key}_std``).
+- ``gnns`` — nested ``models/gnns/<config>_<variant>/<fingerprint>/aggregate.json``.
+  Both corpora now share the flat aggregate schema (``{key}_mean / {key}_std``);
+  ``_gnn_metric`` still tolerates the legacy nested ``metrics[k] = {mean, std, n}``
+  form for aggregates not yet rewritten by the backfill.
 
 The dashboard's "performance tile" reads ml-trainer's *corpus* directly
 rather than a single council session's ``runs.jsonl``. Recomputing on
@@ -73,7 +74,16 @@ def _flatten_mlp(fp_dir: Path) -> dict[str, Any] | None:
 
 
 def _gnn_metric(aggregate_metrics: dict[str, Any], key: str, field: str) -> float | None:
-    """Pull ``metrics[key][field]`` from a GNN aggregate. Returns ``None`` if absent."""
+    """Pull a GNN aggregate metric, tolerant of both schemas.
+
+    New flat (MLP-parity) form stores ``metrics["{key}_{field}"]`` floats; the
+    legacy nested form stores ``metrics[key] = {mean, std, n}``. The backfill
+    rewrites everything to flat, but pre-change councils may still emit nested
+    until restarted, so try flat first, then fall back to nested.
+    """
+    flat = aggregate_metrics.get(f"{key}_{field}")
+    if isinstance(flat, (int, float)):
+        return float(flat)
     entry = aggregate_metrics.get(key)
     if isinstance(entry, dict):
         v = entry.get(field)
@@ -85,10 +95,10 @@ def _flatten_gnn(fp_dir: Path) -> dict[str, Any] | None:
     """One row per fingerprint for the GNN corpus.
 
     GNN spec.json has a different schema (``config``, ``hparams``, ``extras``
-    with channel lists) and the aggregate stores metrics as
-    ``{mean, std, n}`` per key rather than ``{key}_mean`` / ``{key}_std``.
-    The output row shape mirrors :func:`_flatten_mlp` so the API + frontend
-    consume both without branching.
+    with channel lists). Aggregate metrics are now flat (``{key}_mean`` /
+    ``{key}_std``) like the MLP corpus; ``_gnn_metric`` falls back to the legacy
+    nested form. The output row shape mirrors :func:`_flatten_mlp` so the API +
+    frontend consume both without branching.
     """
     aggregate = _read_json(fp_dir / "aggregate.json")
     spec = _read_json(fp_dir / "spec.json")
@@ -126,7 +136,7 @@ def _flatten_gnn(fp_dir: Path) -> dict[str, Any] | None:
         "n_features": len(feature_ids),
         "feature_ids": ",".join(feature_ids),
         "n_seeds": aggregate.get("n_seeds"),
-        "n_seeds_succeeded": aggregate.get("n_seeds"),  # GNN aggregate omits a separate "succeeded" count
+        "n_seeds_succeeded": aggregate.get("n_seeds_succeeded", aggregate.get("n_seeds")),
         "test_pearson_r_mean": _gnn_metric(metrics, "test_pearson_r", "mean"),
         "test_pearson_r_std": _gnn_metric(metrics, "test_pearson_r", "std"),
         "test_rmse_mean": _gnn_metric(metrics, "test_rmse", "mean"),
@@ -134,7 +144,7 @@ def _flatten_gnn(fp_dir: Path) -> dict[str, Any] | None:
         "bdb2020_pearson_r_mean": _gnn_metric(metrics, "bdb2020_pearson_r", "mean"),
         "egfr_pearson_r_mean": _gnn_metric(metrics, "egfr_pearson_r", "mean"),
         "mpro_pearson_r_mean": _gnn_metric(metrics, "mpro_pearson_r", "mean"),
-        "trained_at": aggregate.get("completed_at"),
+        "trained_at": aggregate.get("trained_at") or aggregate.get("completed_at"),
     }
 
 

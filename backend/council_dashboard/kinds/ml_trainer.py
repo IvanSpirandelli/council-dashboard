@@ -57,7 +57,7 @@ class CorpusTablePanel:
     ) -> PanelResponse:
         cfg = slot.config
         family = str(cfg.get("family") or manifest.get("corpus") or "mlps")
-        sort = str(cfg.get("sort") or "test_pearson_r_mean")
+        sort = str(cfg.get("sort") or "val_pearson_r_mean")
         limit = cfg.get("limit")
         # Query-string overrides arrive as strings; accept "true"/"1"/etc.
         raw_asc = cfg.get("ascending", False)

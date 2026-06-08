@@ -79,7 +79,17 @@ def session_summary(runs_root: Path, session_id: str) -> dict[str, Any] | None:
     total_response_chars = sum(r["response_chars"] for r in rounds)
     runner = _read_json(session_dir / ".runner.json")
     if runner and runner.get("pid"):
-        runner["alive"] = _pid_alive(int(runner["pid"]))
+        # Trust the launcher's terminal status, not the PID alone. The
+        # launcher writes a non-"running" status ("stopped_by_request",
+        # "crashed", "round_cap_reached", ...) when it exits, but a
+        # zombie/defunct child still answers os.kill(pid, 0) until the
+        # backend reaps it — so a bare PID check reports a finished run as
+        # alive, which locks the dashboard's Start button. Mirror
+        # supervisor.read_runner_state / _supervisor_alive here.
+        runner["alive"] = (
+            runner.get("status") == "running"
+            and _pid_alive(int(runner["pid"]))
+        )
     current_round_id = (runner or {}).get("current_round")
     active_call = None
     for r in rounds:
@@ -248,6 +258,13 @@ def _sentinel_age_seconds(sentinel: dict[str, Any], now: datetime) -> float:
 
 
 def _pid_alive(pid: int) -> bool:
+    # Reap a finished child first: a zombie (exited but not yet waited on)
+    # still answers os.kill(pid, 0), which would mask a completed run as
+    # alive. waitpid(WNOHANG) clears it if pid is our child; no-op otherwise.
+    try:
+        os.waitpid(pid, os.WNOHANG)
+    except (ChildProcessError, OSError):
+        pass
     try:
         os.kill(pid, 0)
     except OSError:

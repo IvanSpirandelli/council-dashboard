@@ -673,6 +673,7 @@ class _ResultsTab extends StatelessWidget {
         for (final r in runs)
           ResultRow(
             id: r['experiment_id']?.toString() ?? '—',
+            val: _metric(r, 'val_pearson_r'),
             cl2: _metric(r, 'test_pearson_r'),
             bdb: _metric(r, 'bdb2020_pearson_r'),
             egfr: _metric(r, 'egfr_pearson_r'),

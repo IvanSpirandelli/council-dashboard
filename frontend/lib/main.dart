@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'kinds/ml_trainer/register.dart';
-import 'pages/council_builder_page.dart';
 import 'pages/council_home_page.dart';
 import 'pages/council_run_page.dart';
 import 'pages/home_page.dart';
@@ -24,13 +23,6 @@ final _router = GoRouter(
       path: '/councils/:name',
       builder: (_, state) =>
           CouncilHomePage(councilName: state.pathParameters['name']!),
-    ),
-    GoRoute(
-      path: '/councils/:name/edit',
-      builder: (_, state) => CouncilBuilderPage(
-        councilName: state.pathParameters['name']!,
-        initialAgentId: state.uri.queryParameters['agent'],
-      ),
     ),
     GoRoute(
       path: '/councils/:name/run',

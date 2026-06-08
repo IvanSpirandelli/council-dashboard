@@ -8,6 +8,7 @@ import 'feature_chip.dart';
 class ResultRow {
   const ResultRow({
     required this.id,
+    this.val,
     this.cl2,
     this.bdb,
     this.egfr,
@@ -16,6 +17,7 @@ class ResultRow {
     this.architecture = '—',
   });
   final String id;
+  final num? val;
   final num? cl2;
   final num? bdb;
   final num? egfr;
@@ -25,7 +27,9 @@ class ResultRow {
 }
 
 /// Shared results table. Layout matches the round-page Results tab:
-/// ID · CL2 · BDB · EGFR · MPro · features · architecture.
+/// ID · CL1val · CL2 · BDB · EGFR · MPro · features · architecture.
+/// CL1val is the model-selection split (LP-PDBBind protocol); CL2/BDB/
+/// EGFR/MPro are held-out generalization columns.
 class ResultsTable extends StatelessWidget {
   const ResultsTable({
     super.key,
@@ -60,6 +64,7 @@ class ResultsTable extends StatelessWidget {
           dataRowMaxHeight: double.infinity,
           columns: [
             DataColumn(label: Text(idLabel)),
+            const DataColumn(label: Text('CL1 val r')),
             const DataColumn(label: Text('CL2 r')),
             const DataColumn(label: Text('BDB r')),
             const DataColumn(label: Text('EGFR r')),
@@ -71,6 +76,7 @@ class ResultsTable extends StatelessWidget {
             for (final r in rows)
               DataRow(cells: [
                 DataCell(SelectableText(r.id)),
+                DataCell(_metric(r.val)),
                 DataCell(_metric(r.cl2)),
                 DataCell(_metric(r.bdb)),
                 DataCell(_metric(r.egfr)),

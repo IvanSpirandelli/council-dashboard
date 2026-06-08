@@ -136,6 +136,13 @@ def _augment_node(
     ]
     if refs:
         out["context_refs"] = refs
+    # Full ordered context blocks (resource / raw / task / extra_context /
+    # history). The input bar renders these as the agent's prompt parts and
+    # lets the user drag-reorder them; the new order is written straight
+    # back into this agent's ``context`` list in the manifest.
+    ctx = spec.get("context")
+    if isinstance(ctx, list):
+        out["context"] = [c for c in ctx if isinstance(c, dict)]
     return out
 
 

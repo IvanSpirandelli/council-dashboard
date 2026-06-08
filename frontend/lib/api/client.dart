@@ -72,29 +72,6 @@ class DashboardApi {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
-  Future<Map<String, dynamic>> councilPreview(
-    String name,
-    String agentId, {
-    String? extraContext,
-  }) {
-    return _postJson(
-      _u('/councils/$name/agents/$agentId/preview'),
-      {'extra_context': extraContext},
-    );
-  }
-
-  Future<Map<String, dynamic>> councilPreviewFromBody(
-    String name,
-    String agentId,
-    Map<String, dynamic> body, {
-    String? extraContext,
-  }) {
-    return _postJson(
-      _u('/councils/$name/agents/$agentId/preview-from-body'),
-      {'body': body, 'extra_context': extraContext},
-    );
-  }
-
   Future<Map<String, dynamic>> councilResource(
           String name, String resourceName) =>
       _getJson(_u('/councils/$name/resources/$resourceName'));

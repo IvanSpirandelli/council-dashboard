@@ -63,11 +63,28 @@ def read_runner_state(session_dir: Path) -> dict[str, Any] | None:
 
 
 def _is_alive(pid: int) -> bool:
+    # Reap first: a finished child of this backend lingers as a zombie until
+    # waited on, and a zombie still answers os.kill(pid, 0) — which would
+    # report a finished run as alive. waitpid(WNOHANG) clears the zombie if
+    # pid is our child and has exited; it's a no-op (ECHILD) otherwise.
+    _reap(pid)
     try:
         os.kill(pid, 0)
     except OSError:
         return False
     return True
+
+
+def _reap(pid: int) -> None:
+    """Best-effort non-blocking reap of a finished child process.
+
+    Only children of this process can be waited on; for any other pid (or an
+    already-reaped one) waitpid raises ChildProcessError, which we ignore.
+    """
+    try:
+        os.waitpid(pid, os.WNOHANG)
+    except (ChildProcessError, OSError):
+        pass
 
 
 def write_launch_config(session_dir: Path, config: dict[str, Any]) -> None:

@@ -89,6 +89,52 @@ class _CouncilRunPageState extends ConsumerState<CouncilRunPage> {
     }
   }
 
+  /// Persist a drag-reorder of one agent's prompt parts: move its
+  /// ``context[oldIndex]`` to ``newIndex`` and write the manifest back.
+  /// Mirrors [_saveLayout]: read the live manifest, mutate, PUT, refetch.
+  Future<void> _reorderPart(
+      String agentId, int oldIndex, int newIndex) async {
+    final api = ref.read(dashboardApiProvider);
+    try {
+      final council = await api.council(widget.councilName);
+      final manifest = Map<String, dynamic>.from(council['manifest'] as Map);
+      final agents = ((manifest['agents'] as List?) ?? [])
+          .map((a) => Map<String, dynamic>.from(a as Map))
+          .toList();
+      final idx = agents.indexWhere((a) => a['id'] == agentId);
+      if (idx < 0) return;
+      final agent = agents[idx];
+      final blocks = ((agent['context'] as List?) ?? [])
+          .map((c) => c is Map ? Map<String, dynamic>.from(c) : c)
+          .toList();
+      if (oldIndex < 0 ||
+          oldIndex >= blocks.length ||
+          newIndex < 0 ||
+          newIndex >= blocks.length) {
+        // Stale indices (manifest changed under us): refetch so the bar
+        // re-syncs to the on-disk order rather than persisting a bad move.
+        ref.invalidate(councilTopologyProvider(widget.councilName));
+        return;
+      }
+      final item = blocks.removeAt(oldIndex);
+      blocks.insert(newIndex, item);
+      agent['context'] = blocks;
+      agents[idx] = agent;
+      manifest['agents'] = agents;
+      await api.putCouncil(widget.councilName, manifest);
+      ref.invalidate(councilTopologyProvider(widget.councilName));
+    } catch (e) {
+      // Refetch so the input bar reverts its optimistic local reorder to
+      // the (unchanged) on-disk order.
+      ref.invalidate(councilTopologyProvider(widget.councilName));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Reorder failed: $e')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(councilSessionProvider(widget.councilName));
@@ -115,6 +161,7 @@ class _CouncilRunPageState extends ConsumerState<CouncilRunPage> {
           topology: topology,
           graphController: _graphController,
           onSaveLayout: _saveLayout,
+          onReorderPart: _reorderPart,
           onResume: (roundId) async {
             final api = ref.read(dashboardApiProvider);
             try {
@@ -235,6 +282,7 @@ class _Body extends StatelessWidget {
     required this.topology,
     required this.graphController,
     required this.onSaveLayout,
+    required this.onReorderPart,
     required this.onResume,
     required this.onStop,
     required this.onForceStop,
@@ -246,6 +294,8 @@ class _Body extends StatelessWidget {
   final AsyncValue<Map<String, dynamic>> topology;
   final AgentGraphController graphController;
   final Future<void> Function() onSaveLayout;
+  final Future<void> Function(String agentId, int oldIndex, int newIndex)
+      onReorderPart;
   final Future<void> Function(String? roundId) onResume;
   final Future<void> Function() onStop;
   final Future<void> Function() onForceStop;
@@ -476,7 +526,6 @@ class _Body extends StatelessWidget {
                       valueListenable: graphController.focusedNodeId,
                       builder: (_, focusedId, _) => InputBar(
                         nodes: tNodes,
-                        edges: tEdges,
                         focusedNodeId: focusedId,
                         onInputTap: (n) => showInputNodeDialog(
                           context,
@@ -490,6 +539,7 @@ class _Body extends StatelessWidget {
                           title:
                               'Script for ${n['label'] ?? n['id']}',
                         ),
+                        onReorder: onReorderPart,
                       ),
                     ),
                     Expanded(
